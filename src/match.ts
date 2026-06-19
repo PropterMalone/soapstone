@@ -33,8 +33,14 @@ function rank(a: Match, b: Match): number {
 	const apprA = a.soapstone.appraisal ?? 0;
 	const apprB = b.soapstone.appraisal ?? 0;
 	if (apprB !== apprA) return apprB - apprA;
-	// Recency tie-break: newer first. Missing dates sort last.
-	return (b.soapstone.createdAt ?? "").localeCompare(a.soapstone.createdAt ?? "");
+	// Recency tie-break: newer first; missing dates sort last. ISO-8601 sorts
+	// lexicographically, so a direct string compare is correct and locale-free.
+	const dateA = a.soapstone.createdAt;
+	const dateB = b.soapstone.createdAt;
+	if (dateA === dateB) return 0;
+	if (dateA === undefined) return 1;
+	if (dateB === undefined) return -1;
+	return dateA < dateB ? 1 : -1;
 }
 
 export function match(

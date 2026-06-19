@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // pattern: Imperative Shell
 // Thin CLI the Claude Code hook calls: `soapstone lookup --nsid X --error Y [--json]`.
 // Same core as the MCP server, shaped for shell use. Prints nothing actionable when
@@ -20,10 +21,20 @@ const { values } = parseArgs({
 	},
 });
 
+// Validate --limit up front: a positive integer or nothing. No silent NaN/0.
+let limit: number | undefined;
+if (values.limit !== undefined) {
+	limit = Number(values.limit);
+	if (!Number.isInteger(limit) || limit < 1) {
+		process.stderr.write(`soapstone: --limit must be a positive integer, got "${values.limit}"\n`);
+		process.exit(1);
+	}
+}
+
 const matches = match(
 	loadAll(),
 	{ nsids: values.nsid, errors: values.error, libs: values.lib, text: values.text },
-	values.limit ? { limit: Number(values.limit) } : {},
+	limit ? { limit } : {},
 );
 
 if (values.json) {

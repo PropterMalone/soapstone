@@ -6,7 +6,15 @@
 	"bin": {
 		"soapstone": "dist/cli.js"
 	},
+	"files": [
+		"dist",
+		"seed"
+	],
+	"engines": {
+		"node": ">=20"
+	},
 	"scripts": {
+		"prepare": "tsc -b",
 		"build": "tsc -b",
 		"dev": "node --import tsx src/index.ts",
 		"cli": "node --import tsx src/cli.ts",

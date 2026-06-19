@@ -112,4 +112,79 @@ describe("match", () => {
 		expect(res[0]?.why).toHaveLength(2);
 		expect(res[0]?.score).toBe(20);
 	});
+
+	// C3 — errorMatches false-positive guards.
+	it("does not match on an empty error string", () => {
+		expect(match(corpus, { errors: [""] })).toEqual([]);
+	});
+
+	it("does not containment-match a too-short error fragment", () => {
+		// "long" is a substring of "Handle too long" but must NOT match — the threshold
+		// blocks operands this short to kill stray-word false positives.
+		const res = match(corpus, { errors: ["long"] });
+		expect(res.some((m) => m.soapstone.id === "handle-label-cap")).toBe(false);
+	});
+
+	it("still matches an exact error name", () => {
+		const res = match(corpus, { errors: ["RecordNotFound"] });
+		expect(res[0]?.soapstone.id).toBe("getrecord-not-found");
+	});
+
+	it("matches containment in the reverse direction (anchor longer, ctx error a >=4 substring)", () => {
+		// anchor "Handle too long" contains the >=4-char ctx error "Handle"
+		const res = match(corpus, { errors: ["Handle"] });
+		expect(res[0]?.soapstone.id).toBe("handle-label-cap");
+	});
+
+	// I5 — tie-breaks.
+	it("breaks an equal-score tie by appraisal (higher first)", () => {
+		const lowAppraisal: Soapstone = {
+			id: "low",
+			tier: ["client"],
+			body: "low",
+			anchors: [{ kind: "lib", value: "@x/y" }],
+			appraisal: 1,
+		};
+		const highAppraisal: Soapstone = { ...lowAppraisal, id: "high", appraisal: 5 };
+		const res = match([lowAppraisal, highAppraisal], { libs: ["@x/y"] });
+		expect(res[0]?.soapstone.id).toBe("high");
+	});
+
+	it("breaks an equal score+appraisal tie by recency (newer first, undated last)", () => {
+		const base = {
+			tier: ["client"] as const,
+			body: "b",
+			anchors: [{ kind: "lib" as const, value: "@x/y" }],
+		};
+		const older: Soapstone = { ...base, id: "older", createdAt: "2026-01-01T00:00:00Z" };
+		const newer: Soapstone = { ...base, id: "newer", createdAt: "2026-06-01T00:00:00Z" };
+		const undated: Soapstone = { ...base, id: "undated" };
+		const res = match([undated, older, newer], { libs: ["@x/y"] }, { limit: 3 });
+		expect(res.map((m) => m.soapstone.id)).toEqual(["newer", "older", "undated"]);
+	});
+
+	// EXTRA — exact-hit scoring shape.
+	it("scores a lib anchor exact hit at 10", () => {
+		const libNote: Soapstone = {
+			id: "lib-note",
+			tier: ["client"],
+			body: "use the agent, not bare fetch",
+			anchors: [{ kind: "lib", value: "@atproto/api" }],
+		};
+		const res = match([libNote], { libs: ["@atproto/api"] });
+		expect(res[0]?.score).toBe(10);
+	});
+
+	it("scores a single exact nsid hit at exactly 10", () => {
+		const res = match(corpus, { nsids: ["com.atproto.repo.getrecord"] });
+		expect(res[0]?.score).toBe(10);
+	});
+
+	it("scores an nsid anchor found only in free text as SCORE_TEXT (3), not SCORE_TOPIC", () => {
+		// getRecordNote has an nsid anchor; hitting it via text (not the nsids array)
+		// should score 3 (text fallback for an exact-kind anchor), distinct from topic's 2.
+		const res = match(corpus, { text: "calling com.atproto.repo.getrecord here" });
+		const hit = res.find((m) => m.soapstone.id === "getrecord-not-found");
+		expect(hit?.score).toBe(3);
+	});
 });

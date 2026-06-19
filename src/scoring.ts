@@ -19,11 +19,26 @@ export interface NormalizedContext {
 	text: string;
 }
 
+// Containment requires the shorter operand to be MORE than this many chars. The spec's
+// prose says ">= 4" but its binding test requires "long" (4 chars) NOT to containment-match
+// "Handle too long"; reconciled to "strictly greater than 4" so the test holds. "Handle" (6)
+// still matches in reverse, and exact equality is unaffected.
+const MIN_CONTAIN_LEN = 4;
+
 // Error signals are messier than NSIDs: an agent's observed error
 // ("Handle too long (InvalidHandle)") and an anchor ("Handle too long") often overlap
-// without being equal, so match on containment in either direction.
+// without being equal, so match on containment in either direction. But exact equality
+// always wins, and containment only fires when both are non-empty and the SHORTER operand
+// is > 4 chars — else "" matches everything and "long" matches "Handle too long".
 function errorMatches(ctxErrors: string[], anchorValue: string): boolean {
-	return ctxErrors.some((e) => e.includes(anchorValue) || anchorValue.includes(e));
+	if (anchorValue.length === 0) return false;
+	return ctxErrors.some((e) => {
+		if (e.length === 0) return false;
+		if (e === anchorValue) return true;
+		const shorter = Math.min(e.length, anchorValue.length);
+		if (shorter <= MIN_CONTAIN_LEN) return false;
+		return e.includes(anchorValue) || anchorValue.includes(e);
+	});
 }
 
 // Score one anchor against the context. Structured matches take precedence over text
@@ -43,7 +58,7 @@ function scoreAnchor(
 	if (anchor.kind === "error" && errorMatches(ctx.errors, value)) {
 		return { points: SCORE_EXACT, why: `error:${anchor.value}` };
 	}
-	if (ctx.text && ctx.text.includes(value)) {
+	if (value.length > 0 && ctx.text && ctx.text.includes(value)) {
 		const points = anchor.kind === "topic" ? SCORE_TOPIC : SCORE_TEXT;
 		return { points, why: `${anchor.kind}:${anchor.value} (text)` };
 	}

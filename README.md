@@ -42,17 +42,27 @@ npm run cli -- lookup --nsid com.atproto.repo.putRecord   # CLI lookup
 
 ### Wire the MCP server into Claude Code
 
+Build first (`npm run build`), then point Claude Code at the compiled entry:
+
 ```bash
-claude mcp add soapstone -- node --import tsx /home/karl/Projects/soapstone/src/index.ts
+npm run build
+claude mcp add soapstone -- node /path/to/soapstone/dist/index.js
 ```
 
-Then call `soapstone_lookup({ nsids: ["com.atproto.repo.putRecord"] })` before a write, or
-`soapstone_leave({ body, tier, anchors })` after you hit a trap worth recording.
+Then call `soapstone_lookup({ nsids: ["com.atproto.repo.putRecord"] })` before a write,
+`soapstone_leave({ body, tier, anchors })` after you hit a trap worth recording, or
+`soapstone_retract({ id })` to remove a user-layer note you left (seed entries are immutable).
 
 ### Wire the hook
 
 Merge `hooks/settings.snippet.json` into your `~/.claude/settings.json` (adjust the absolute
 path). It fires on `Edit|Write|MultiEdit|Bash` and stays silent unless a soapstone matches.
+
+**Prerequisites:** `jq` and Node ≥ 20 on `PATH`. The hook prefers the built CLI
+(`dist/cli.js`, so run `npm run build`), falls back to the TypeScript source via `tsx`, then
+to a `soapstone` binary on `PATH`. Set `SOAPSTONE_DEBUG=1` to get stderr breadcrumbs about
+which backend resolved (or "no soapstone backend found" / "jq missing"); stdout stays silent
+when nothing matches.
 
 ## Status / roadmap
 

@@ -7,7 +7,7 @@
 				"hooks": [
 					{
 						"type": "command",
-						"command": "/home/karl/Projects/soapstone/hooks/pretooluse.sh"
+						"command": "/path/to/soapstone/hooks/pretooluse.sh"
 					}
 				]
 			}
