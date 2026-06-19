@@ -1,0 +1,11 @@
+{
+	"entry": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.test.ts"],
+	"ignorePatterns": ["dist/**", "build/**", "node_modules/**", "**/__mocks__/**"],
+	"rules": {
+		"unused-types": "warn",
+		"duplicate-exports": "warn",
+		"complexity": "warn",
+		"duplication": "warn",
+		"unresolved-imports": "warn"
+	}
+}

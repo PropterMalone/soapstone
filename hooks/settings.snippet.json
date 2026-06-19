@@ -1,0 +1,16 @@
+{
+	"_comment": "Merge into ~/.claude/settings.json (or a project .claude/settings.json). Adjust the absolute path to where you cloned soapstone. Fires on write-ish tools; the hook stays silent unless a soapstone matches the tool input.",
+	"hooks": {
+		"PreToolUse": [
+			{
+				"matcher": "Edit|Write|MultiEdit|Bash",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "/home/karl/Projects/soapstone/hooks/pretooluse.sh"
+					}
+				]
+			}
+		]
+	}
+}

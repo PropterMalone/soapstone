@@ -1,0 +1,207 @@
+[
+	{
+		"id": "handle-resolution-record",
+		"tier": ["protocol"],
+		"body": "A handle isn't resolvable network-wide until you publish a _atproto.<handle> DNS TXT (did=<did>) or an HTTPS /.well-known/atproto-did. The account exists on the PDS at creation but is unresolvable until the record is published AND propagated. Multiple records with different DIDs fail resolution; DNS beats .well-known on conflict. Verify with dig before trusting.",
+		"source": "https://atproto.com/specs/handle",
+		"anchors": [
+			{ "kind": "nsid", "value": "com.atproto.identity.resolveHandle" },
+			{ "kind": "topic", "value": "handle-resolution" },
+			{ "kind": "topic", "value": "dns" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	},
+	{
+		"id": "handle-label-18-char-cap",
+		"tier": ["ref-pds"],
+		"body": "The reference PDS caps the leftmost label of a service-managed handle at 18 chars (front.length > 18 -> 400 InvalidHandle 'Handle too long'). DNS allows 63; derive your slug length from your PDS, not the DNS spec. (verified 2026-06-19)",
+		"source": "https://github.com/bluesky-social/atproto/blob/main/packages/pds/src/handle/index.ts",
+		"anchors": [
+			{ "kind": "nsid", "value": "com.atproto.server.createAccount" },
+			{ "kind": "error", "value": "Handle too long" },
+			{ "kind": "error", "value": "InvalidHandle" },
+			{ "kind": "topic", "value": "handle" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	},
+	{
+		"id": "session-token-expiry",
+		"tier": ["ref-pds"],
+		"body": "createSession returns a short-lived accessJwt plus a refreshJwt. A long-running write agent that caches the access token and never calls refreshSession starts getting ExpiredToken mid-run — easy to misread as a write bug. Refresh on expiry; the refresh token rotates (single-use), so persist the new one.",
+		"source": "https://github.com/bluesky-social/atproto/tree/main/lexicons/com/atproto/server",
+		"anchors": [
+			{ "kind": "nsid", "value": "com.atproto.server.createSession" },
+			{ "kind": "nsid", "value": "com.atproto.server.refreshSession" },
+			{ "kind": "error", "value": "ExpiredToken" },
+			{ "kind": "topic", "value": "auth" },
+			{ "kind": "topic", "value": "session" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	},
+	{
+		"id": "app-password-scope",
+		"tier": ["ref-pds"],
+		"body": "App passwords are blocked from account creation and most identity/admin endpoints. Mint accounts or rotate handles with an app-password session and you get authorization failures that look like permission bugs. Use OAuth (or the account's own credentials) for those flows.",
+		"source": "https://docs.bsky.app/docs/advanced-guides/app-passwords",
+		"anchors": [
+			{ "kind": "nsid", "value": "com.atproto.server.createAccount" },
+			{ "kind": "topic", "value": "app-password" },
+			{ "kind": "topic", "value": "auth" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	},
+	{
+		"id": "rkey-dictated-by-key-field",
+		"tier": ["protocol", "appview"],
+		"body": "The rkey you may use is dictated by the lexicon's `key` (tid / nsid / literal:<v> / any). A wrong key SHAPE may be accepted (HTTP 200) yet never indexed or rendered downstream — the record-key spec says software should be agnostic to key type, so don't count on the PDS to reject it. For a tid collection you CAN supply your own rkey; the constraint is that it be a valid TID, not that the server assign it.",
+		"source": "https://atproto.com/specs/record-key",
+		"anchors": [
+			{ "kind": "nsid", "value": "com.atproto.repo.createRecord" },
+			{ "kind": "nsid", "value": "com.atproto.repo.putRecord" },
+			{ "kind": "topic", "value": "rkey" },
+			{ "kind": "topic", "value": "record-key" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	},
+	{
+		"id": "getrecord-record-not-found",
+		"tier": ["protocol", "client"],
+		"body": "getRecord declares a named error RecordNotFound. Branch on the error NAME, not the HTTP status (XRPC encourages named errors on 400/500/502 — 400 is overloaded). A catch that treats every error as 'absent' then read-modify-writes a profile merges onto an empty base and CLOBBERS the live record. Only RecordNotFound means absent; rethrow the rest.",
+		"source": "https://github.com/bluesky-social/atproto/blob/main/lexicons/com/atproto/repo/getRecord.json",
+		"anchors": [
+			{ "kind": "nsid", "value": "com.atproto.repo.getRecord" },
+			{ "kind": "error", "value": "RecordNotFound" },
+			{ "kind": "topic", "value": "read-modify-write" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	},
+	{
+		"id": "create-vs-put-swaprecord-cas",
+		"tier": ["protocol", "client"],
+		"body": "createRecord fails on a taken rkey; putRecord upserts. But a bare putRecord is last-writer-wins — a concurrent change between your getRecord and putRecord is silently lost. Pass swapRecord (prior record CID), or swapCommit on applyWrites, for compare-and-swap: the write fails InvalidSwap instead of clobbering.",
+		"source": "https://github.com/bluesky-social/atproto/blob/main/lexicons/com/atproto/repo/putRecord.json",
+		"anchors": [
+			{ "kind": "nsid", "value": "com.atproto.repo.putRecord" },
+			{ "kind": "nsid", "value": "com.atproto.repo.createRecord" },
+			{ "kind": "nsid", "value": "com.atproto.repo.applyWrites" },
+			{ "kind": "error", "value": "InvalidSwap" },
+			{ "kind": "topic", "value": "compare-and-swap" },
+			{ "kind": "topic", "value": "upsert" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	},
+	{
+		"id": "blob-upload-before-reference",
+		"tier": ["protocol", "ref-pds"],
+		"body": "Media is a two-step write: uploadBlob first, then embed the EXACT returned blob ref (not bytes, not a bare CID) in the record. An uploaded blob is temporary and garbage-collected if no record references it within ~1h, so 'upload ok' != 'persisted' — reference it in the same flow. Size/MIME limits (lexicon maxSize/accept) are enforced at RECORD-create, not at upload: ref PDS caps a blob at 50MB while app.bsky image embeds cap ~1MB, so an oversized image uploads fine then 400s on the post.",
+		"source": "https://atproto.com/specs/blob",
+		"anchors": [
+			{ "kind": "nsid", "value": "com.atproto.repo.uploadBlob" },
+			{ "kind": "topic", "value": "blob" },
+			{ "kind": "topic", "value": "avatar" },
+			{ "kind": "topic", "value": "image" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	},
+	{
+		"id": "pds-write-rate-limit-points",
+		"tier": ["ref-pds"],
+		"body": "The reference PDS meters writes by POINTS, not calls: create=3, update=2, delete=1, against 5000/hr and 35000/day (~1666 creates/hr). A separate IP request limit applies on top. applyWrites batching saves round-trips but still debits points per op, so it doesn't dodge the limit. A backfill/archive import blows the daily budget and starts returning 429 — honor the ratelimit-reset header. (verified 2026-06-19)",
+		"source": "https://docs.bsky.app/docs/advanced-guides/rate-limits",
+		"anchors": [
+			{ "kind": "nsid", "value": "com.atproto.repo.applyWrites" },
+			{ "kind": "error", "value": "RateLimitExceeded" },
+			{ "kind": "topic", "value": "rate-limit" },
+			{ "kind": "topic", "value": "backfill" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	},
+	{
+		"id": "facet-utf8-byte-offsets",
+		"tier": ["protocol"],
+		"body": "app.bsky.richtext.facet ranges (byteStart/byteEnd) index into the UTF-8 encoding of the text — not UTF-16 code units (JS string indices) and not codepoints. Any emoji or non-ASCII char before a link shifts the byte offset past what .length/.indexOf report. Compute offsets over the UTF-8 byte array (TextEncoder in JS).",
+		"source": "https://github.com/bluesky-social/atproto/blob/main/lexicons/app/bsky/richtext/facet.json",
+		"anchors": [
+			{ "kind": "nsid", "value": "app.bsky.richtext.facet" },
+			{ "kind": "topic", "value": "facet" },
+			{ "kind": "topic", "value": "richtext" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	},
+	{
+		"id": "lexicon-ref-defs-convention",
+		"tier": ["protocol"],
+		"body": "A cross-schema ref is <nsid-of-the-defining-file>#<name>, e.g. app.bsky.graph.defs#curatelist. The `.defs` is a file-naming CONVENTION, not a required segment: app.bsky.graph#curatelist is wrong only because no schema named app.bsky.graph defines curatelist. The rule: a ref points at the NSID of the file the definition actually lives in. Get it wrong and the token resolves nowhere, so the record renders as 'unknown record type'.",
+		"source": "https://atproto.com/specs/lexicon",
+		"anchors": [
+			{ "kind": "topic", "value": "lexicon" },
+			{ "kind": "topic", "value": "ref" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	},
+	{
+		"id": "publish-custom-lexicon",
+		"tier": ["protocol"],
+		"body": "To make a custom NSID resolvable: (1) publish each lexicon doc as a com.atproto.lexicon.schema record with rkey = the NSID; (2) publish a _lexicon.<authority-domain> DNS TXT with did=<did>. Authority domain = drop the NSID's final name segment, reverse the rest: com.example.thing -> example.com -> _lexicon.example.com; io.myapp.feed.getPosts -> feed.myapp.io. Resolution is non-hierarchical (resolver reads exactly _lexicon.<authority>, no tree walk).",
+		"source": "https://atproto.com/specs/lexicon",
+		"anchors": [
+			{ "kind": "nsid", "value": "com.atproto.lexicon.schema" },
+			{ "kind": "topic", "value": "lexicon" },
+			{ "kind": "topic", "value": "lexicon-resolution" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	},
+	{
+		"id": "appview-eventual-consistency",
+		"tier": ["appview"],
+		"body": "A record you just wrote to your PDS is NOT immediately queryable through the AppView — it travels PDS -> relay/firehose -> indexing first, with no read-after-write guarantee and no documented latency. Don't write-then-query the AppView to confirm. If a record seems stuck, a no-op UPDATE can prompt re-indexing (observed, not guaranteed) — but read the current record from the PDS first (getRecord + RecordNotFound guard), re-put with swapRecord, do it ONCE, then wait. Never loop blind writes.",
+		"source": "https://github.com/bluesky-social/atproto/discussions/3175",
+		"anchors": [
+			{ "kind": "topic", "value": "appview" },
+			{ "kind": "topic", "value": "eventual-consistency" },
+			{ "kind": "topic", "value": "read-after-write" },
+			{ "kind": "topic", "value": "indexing" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	},
+	{
+		"id": "sortat-feed-ordering",
+		"tier": ["appview"],
+		"body": "The Bluesky AppView orders feeds by sortAt: createdAt, except a FUTURE createdAt falls back to indexedAt and a PRE-UNIX-EPOCH createdAt yields a NULL sortAt (the record drops out of chronological feeds entirely — not clamped). Records sharing a sortAt have no stable order. Backfilling/backdating? Give every record a unique timestamp; reusing one instant collapses or scrambles ordering. (collapse-on-tie observed on bsky.social 2026-06.)",
+		"source": "https://docs.bsky.app/docs/advanced-guides/timestamps",
+		"anchors": [
+			{ "kind": "nsid", "value": "app.bsky.feed.post" },
+			{ "kind": "topic", "value": "sortat" },
+			{ "kind": "topic", "value": "timestamp" },
+			{ "kind": "topic", "value": "backfill" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	},
+	{
+		"id": "getrelationships-batch-30",
+		"tier": ["protocol", "client"],
+		"body": "To check follow/block state for a SET of accounts use app.bsky.graph.getRelationships(actor, others[]). others[] has a hard maxLength 30 in the lexicon (the primary actor is separate, so 30 others/call), and each result carries BOTH directions (following + followedBy). Enumerating getFollowers/getFollows instead is O(graph) and silently incomplete past your pagination budget. Batch in chunks of <=30.",
+		"source": "https://github.com/bluesky-social/atproto/blob/main/lexicons/app/bsky/graph/getRelationships.json",
+		"anchors": [
+			{ "kind": "nsid", "value": "app.bsky.graph.getRelationships" },
+			{ "kind": "topic", "value": "follow" },
+			{ "kind": "topic", "value": "graph" }
+		],
+		"createdAt": "2026-06-19T00:00:00Z",
+		"createdBy": "atproto-soapstone seed"
+	}
+]
